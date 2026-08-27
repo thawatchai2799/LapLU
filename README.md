@@ -1,0 +1,117 @@
+# LapLU: A Laplace-CDF Activation Function with C^2 Smoothness
+
+LapLU (Laplace Linear Unit) is a branch-free, twice continuously differentiable (C^2)
+activation function built from the cumulative distribution function of a Laplace
+distribution. It has the closed form
+
+```
+LapLU(x) = ReLU(x) - 0.5 * |x| * exp(-|x| / b)
+```
+
+where `b > 0` is the Laplace scale, the single parameter of the function.
+
+Unlike ReLU, whose second derivative is zero almost everywhere, LapLU has a continuous
+and bounded second derivative. This makes it usable in training objectives that
+differentiate through the gradient (a double-backward pass), such as gradient-matching
+(Sobolev) losses, gradient-penalty regularizers, and physics-informed networks.
+
+This repository contains the code and the raw per-seed results needed to reproduce the
+experiments.
+
+## Repository layout
+
+```
+scripts/     experiment scripts (one per benchmark family)
+results/     raw per-seed result files (CSV) produced by those scripts
+```
+
+## Requirements
+
+- Python 3.9 or newer
+- PyTorch (CUDA build recommended)
+- torchvision
+- numpy
+- matplotlib (only for `plot_curves.py`)
+
+Install with:
+
+```bash
+pip install torch torchvision numpy matplotlib
+```
+
+## Running the experiments
+
+Every script is self-contained and writes its own results directory. All scripts accept
+`--data-root` so the datasets can live outside the repository.
+
+Classification benchmarks (100 epochs, 15 seeds):
+
+```bash
+python scripts/laplu_main_MNIST_CIFAR10_CIFAR100_e100.py --data-root ./data
+python scripts/laplu_main_FASHIONMNIST_SVHN_e100.py     --data-root ./data
+python scripts/LapLU_Swish_GELU_TinyImageNet_e100.py    --data-root ./data
+python scripts/ReLU_ELU_TinyImageNet_e100.py            --data-root ./data
+```
+
+Scale-parameter (`b`) ablation:
+
+```bash
+python scripts/laplu_b025_b05_MNIST_CIFAR10_CIFAR100_e100.py --data-root ./data
+python scripts/laplu_b2_b4_MNIST_CIFAR10_CIFAR100_e100.py    --data-root ./data
+python scripts/laplu_b15_b25_b3_b35_MNIST_CIFAR10_CIFAR100_e100.py --data-root ./data
+```
+
+Modern architecture (ResNet-18, 60 epochs, SGD + cosine, 15 seeds):
+
+```bash
+python scripts/LapLU_ResNet18_CIFAR.py --data-root ./data
+```
+
+Eikonal PINN (first-order PDE; the objective needs grad u, so training
+differentiates through the activation's second derivative):
+
+```bash
+python scripts/Eikonal_PINN_Activations.py --seeds 10 --steps 5000 --outdir results_eikonal
+python scripts/Eikonal_PINN_Activations.py --seeds 10 --steps 5000 --shape roundedbox
+```
+
+Gradient-matching (Sobolev) experiment, including the lambda sweep:
+
+```bash
+python scripts/LapLU_DoubleBackprop_Sobolev.py --lam 1
+python scripts/LapLU_DoubleBackprop_Sobolev.py --lam 0.1
+python scripts/LapLU_DoubleBackprop_Sobolev.py --lam 10
+```
+
+Learning curves from a finished run:
+
+```bash
+python scripts/plot_curves.py --dir results_main_e100_15seeds
+```
+
+## Results files
+
+Each CSV in `results/` holds one row per (dataset, activation, seed) with the final-epoch
+test accuracy, the best accuracy, and the wall-clock time in seconds. The Sobolev files
+additionally carry the `lambda` column and report `val_mse`, `grad_mse` and `total_loss`.
+
+| File | Contents |
+| --- | --- |
+| `main_mnist_cifar10_cifar100_15seeds.csv` | MNIST, CIFAR-10, CIFAR-100 (15 seeds, 100 epochs) |
+| `fashionmnist_svhn_15seeds.csv` | Fashion-MNIST, SVHN (15 seeds, 100 epochs) |
+| `tinyimagenet_15seeds.csv` | Tiny ImageNet (15 seeds, 100 epochs) |
+| `resnet18_cifar_15seeds.csv` | ResNet-18 on CIFAR-10/100 (15 seeds, 60 epochs) |
+| `sobolev_lambda*.csv` | Gradient-matching error, 20 seeds per condition |
+| `eikonal_circle_10seeds.csv` | Eikonal PINN on the unit circle: true SDF error, PDE residual, boundary error (10 seeds) |
+
+## Notes on reproducibility
+
+- Every experiment fixes the seed explicitly and varies only the activation function;
+  all other settings are held constant within a benchmark.
+- Wall-clock timings were collected on a single consumer GPU and are reported as medians,
+  because a subset of runs shared the machine with unrelated background load.
+- The results in `results/` are the exact files the reported numbers were computed from.
+
+## License
+
+Released under the MIT License. See `LICENSE` for details.
