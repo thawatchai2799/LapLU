@@ -21,8 +21,10 @@ experiments.
 ## Repository layout
 
 ```
-scripts/     experiment scripts (one per benchmark family)
-results/     raw per-seed result files (CSV) produced by those scripts
+scripts/     experiment scripts (one per benchmark family), the timing microbenchmark,
+             and the Figure 11 plotting script
+results/     raw per-seed result files (CSV) produced by those scripts, plus timing_fused.csv
+figures/     Figure 11 of the manuscript (figure11_sobolev_main.png)
 ```
 
 ## Requirements
@@ -31,7 +33,8 @@ results/     raw per-seed result files (CSV) produced by those scripts
 - PyTorch (CUDA build recommended)
 - torchvision
 - numpy
-- matplotlib (only for `plot_curves.py`)
+- matplotlib (only for `plot_curves.py` and `build_fig11.py`)
+- pandas (only for `build_fig11.py`)
 
 Install with:
 
@@ -89,6 +92,24 @@ Learning curves from a finished run:
 python scripts/plot_curves.py --dir results_main_e100_15seeds
 ```
 
+Wall-clock microbenchmark (Section IV-G of the paper): eager LapLU versus a custom
+closed-form-backward variant and a TorchScript-fused variant, against the fused
+built-in ReLU and SiLU kernels. Every variant is checked against the eager forward
+values and gradients before it is timed. Run on an otherwise idle GPU:
+
+```bash
+python scripts/laplu_timing_fused.py --outdir results_timing
+```
+
+Figure 11 (gradient-matching error at lambda = 1). Panel (a) needs the per-step
+`history_long.csv` written by the Sobolev script; panel (b) can be drawn from the
+published summary file alone:
+
+```bash
+python scripts/build_fig11.py --history results_doublebackprop_sobolev/history_long.csv --results results_doublebackprop_sobolev/raw_results.csv --outdir figures
+python scripts/build_fig11.py --results results/sobolev_lambda1_20seeds.csv --outdir figures   # panel (b) only
+```
+
 ## Results files
 
 Each CSV in `results/` holds one row per (dataset, activation, seed) with the final-epoch
@@ -103,6 +124,7 @@ additionally carry the `lambda` column and report `val_mse`, `grad_mse` and `tot
 | `resnet18_cifar_15seeds.csv` | ResNet-18 on CIFAR-10/100 (15 seeds, 60 epochs) |
 | `sobolev_lambda*.csv` | Gradient-matching error, 20 seeds per condition |
 | `eikonal_circle_10seeds.csv` | Eikonal PINN on the unit circle: true SDF error, PDE residual, boundary error (10 seeds) |
+| `timing_fused.csv` | Median forward+backward time per batch (ms, with quartiles) for relu, silu, laplu_eager, laplu_customgrad, laplu_jit; RTX 4050 Laptop GPU, PyTorch 2.13, batch 128x3x32x32, 200 timed passes after 30 warm-up passes |
 
 ## Notes on reproducibility
 
@@ -111,6 +133,10 @@ additionally carry the `lambda` column and report `val_mse`, `grad_mse` and `tot
 - Wall-clock timings were collected on a single consumer GPU and are reported as medians,
   because a subset of runs shared the machine with unrelated background load.
 - The results in `results/` are the exact files the reported numbers were computed from.
+- `figures/figure11_sobolev_main.png` is the Figure 11 used in the manuscript. In the
+  RectLU series the legend label was renamed from the earlier draft label
+  `RectLU-inf` to `RectLU` (the m = 10 configuration, label `rectlum10` in the CSV
+  files); the plotted data are unchanged.
 
 ## License
 
