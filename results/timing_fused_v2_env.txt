@@ -1,0 +1,10 @@
+device: NVIDIA GeForce RTX 4050 Laptop GPU
+torch: 2.13.0+cu126
+cuda: 12.6
+python: 3.12.10
+os: Windows-11-10.0.26200-SP0
+shape: (128, 3, 32, 32)
+iters: 200  warmup: 30  rounds: 5  pause: 0.5
+time: 2026-11-02 00:36:21
+check laplu_customgrad: max|dy|=0.000e+00 max|dgrad|=2.235e-08
+check laplu_jit: max|dy|=8.941e-08 max|dgrad|=1.863e-08
