@@ -2,6 +2,10 @@
 ============================================================================
   DOUBLE-BACKPROP / C^2 DEMONSTRATION  --  Sobolev (gradient-matching) training
 ============================================================================
+  Note (version of Nov 2026): final and logged errors are now written at full
+  float precision. The result files shipped in results/sobolev_*_20seeds.csv
+  were produced by the earlier version of this script, which rounded them to
+  six decimals; values below 1e-6 therefore appear there as 0.0.
   This experiment tests the C-squared smoothness claim empirically
   claim: because LapLU is twice continuously differentiable (C^2), it can be
   used in training objectives that DIFFERENTIATE THROUGH THE GRADIENT (a
@@ -268,8 +272,8 @@ def train_one(task, act_name, seed, steps, lam, lr, n_train, n_eval,
             v, gm = evaluate(model, task, x_eval, device)
             history.append({"step": step,
                             "train_loss": round(loss.item(), 6),
-                            "val_mse": round(v, 6),
-                            "grad_mse": round(gm, 6)})
+                            "val_mse": float(v),
+                            "grad_mse": float(gm)})
         if ck_path is not None and (step % ckpt_every == 0 or step == steps):
             tmp = ck_path + ".tmp"
             torch.save({"model": model.state_dict(), "opt": opt.state_dict(),
@@ -361,8 +365,10 @@ def main():
         dt = time.time() - t0
         durations.append(dt)
         rec = {"task": tname, "activation": act, "seed": seed,
-               "val_mse": round(r["val_mse"], 6), "grad_mse": round(r["grad_mse"], 6),
-               "total_loss": round(r["total_loss"], 6),
+               # final errors are stored at full float precision (earlier versions of this
+               # script rounded them to 6 decimals; see the note in README.md)
+               "val_mse": float(r["val_mse"]), "grad_mse": float(r["grad_mse"]),
+               "total_loss": float(r["total_loss"]),
                "seconds": round(dt, 2), "history": r["history"]}
         append_checkpoint(ckpt_path, rec)
         all_rows.append(rec)
